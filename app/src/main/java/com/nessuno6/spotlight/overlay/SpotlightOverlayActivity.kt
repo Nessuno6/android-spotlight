@@ -98,8 +98,7 @@ class SpotlightOverlayActivity : ComponentActivity() {
                         preferences = preferences,
                         searchEngine = searchEngine,
                         blurTier = blurTierState.value,
-                        dismissSignal = dismissSignalState.intValue,
-                        onDismissFinished = { d.dismiss() },
+                        onRequestDismiss = { d.dismiss() },
                     )
                 }
             }

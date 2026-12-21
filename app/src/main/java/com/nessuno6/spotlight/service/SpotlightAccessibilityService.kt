@@ -24,7 +24,7 @@ class SpotlightAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         preferences = SpotlightPreferences(this)
-        overlayWindow = SpotlightOverlayWindow(this)
+        overlayWindow = SpotlightOverlayWindow(this).also { it.warmUpInBackground() }
         instanceRef = WeakReference(this)
         _isRunning.value = true
     }

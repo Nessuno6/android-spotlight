@@ -13,8 +13,8 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
@@ -34,6 +34,10 @@ import com.nessuno6.spotlight.ui.oneui.BlurMath
 import com.nessuno6.spotlight.ui.oneui.BlurTier
 import com.nessuno6.spotlight.ui.oneui.OneUiTheme
 import com.nessuno6.spotlight.ui.oneui.SemBlur
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.util.function.Consumer
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -55,29 +59,38 @@ class RoundedBlurOutlineDrawable(private val cornerPx: Float) : Drawable() {
 
 /**
  * Floating TYPE_ACCESSIBILITY_OVERLAY Spotlight window with 3-tier live window blur
- * (Android cross-window blur -> Samsung SemBlurInfo -> solid fallback) and teardrop animation.
+ * (Samsung SemBlurInfo -> Android cross-window blur -> solid fallback) and native
+ * 120Hz RenderThread ViewPropertyAnimator entrance/exit so blur & pill move as one unit.
  */
 class SpotlightOverlayWindow(private val serviceContext: Context) {
 
     private val windowManager = serviceContext.getSystemService(WindowManager::class.java)
     private val preferences = SpotlightPreferences(serviceContext)
     private val searchEngine = SpotlightSearchEngine(serviceContext)
+    private val bgScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private var rootView: FrameLayout? = null
     private var lifecycleOwner: OverlayLifecycleOwner? = null
     private var blurListener: Consumer<Boolean>? = null
     private var openedAtMs: Long = 0L
+    private var isDismissing: Boolean = false
 
     private val blurTierState = mutableStateOf(BlurTier.Solid)
-    private val dismissSignalState = mutableIntStateOf(0)
+    private val enterInterpolator = PathInterpolator(0.22f, 0.25f, 0f, 1f)
+    private val exitInterpolator = PathInterpolator(0.4f, 0f, 1f, 1f)
 
     val isShowing: Boolean
         get() = rootView != null
 
+    /** Pre-warms app index off the main thread when the Accessibility Service connects. */
+    fun warmUpInBackground() {
+        bgScope.launch { searchEngine.warmUp() }
+    }
+
     fun toggle() {
         val now = SystemClock.uptimeMillis()
         if (isShowing) {
-            if (now - openedAtMs > 350L) {
+            if (now - openedAtMs > 300L) {
                 requestAnimatedDismiss()
             }
         } else {
@@ -88,7 +101,7 @@ class SpotlightOverlayWindow(private val serviceContext: Context) {
     fun show() {
         if (rootView != null) return
         openedAtMs = SystemClock.uptimeMillis()
-        dismissSignalState.intValue = 0
+        isDismissing = false
 
         val density = serviceContext.resources.displayMetrics.density
         val screenWidthPx = serviceContext.resources.displayMetrics.widthPixels
@@ -106,7 +119,7 @@ class SpotlightOverlayWindow(private val serviceContext: Context) {
         val container = object : FrameLayout(serviceContext) {
             override fun onTouchEvent(event: MotionEvent): Boolean {
                 if (event.action == MotionEvent.ACTION_OUTSIDE) {
-                    if (SystemClock.uptimeMillis() - openedAtMs > 350L) {
+                    if (SystemClock.uptimeMillis() - openedAtMs > 300L) {
                         requestAnimatedDismiss()
                     }
                     return true
@@ -119,6 +132,13 @@ class SpotlightOverlayWindow(private val serviceContext: Context) {
             setViewTreeLifecycleOwner(owner)
             setViewTreeViewModelStoreOwner(owner)
             setViewTreeSavedStateRegistryOwner(owner)
+            // Initial RenderThread teardrop-drop state (snappy 130ms animation)
+            alpha = 0f
+            scaleX = 0.93f
+            scaleY = 0.90f
+            translationY = -10f * density
+            pivotX = cardWidthPx / 2f
+            pivotY = 0f
         }
 
         val composeView = ComposeView(serviceContext).apply {
@@ -128,8 +148,7 @@ class SpotlightOverlayWindow(private val serviceContext: Context) {
                         preferences = preferences,
                         searchEngine = searchEngine,
                         blurTier = blurTierState.value,
-                        dismissSignal = dismissSignalState.intValue,
-                        onDismissFinished = { removeImmediately() },
+                        onRequestDismiss = { requestAnimatedDismiss() },
                     )
                 }
             }
@@ -159,7 +178,6 @@ class SpotlightOverlayWindow(private val serviceContext: Context) {
             windowAnimations = 0
         }
 
-        // Apply live blur BEFORE addView and reinforce after attach for Samsung One UI
         applyLiveBlur(container, params, androidBlurPx, cornerPx)
 
         runCatching {
@@ -167,10 +185,16 @@ class SpotlightOverlayWindow(private val serviceContext: Context) {
             rootView = container
             lifecycleOwner = owner
             owner.onResume()
-            // Re-apply Samsung blur once attached to WindowManager so ViewRootImpl picks it up
-            container.post {
-                rootView?.let { v -> applyLiveBlur(v, params, androidBlurPx, cornerPx, forceReapply = true) }
-            }
+
+            // Native 120Hz RenderThread animation — moves the live blur and card together seamlessly!
+            container.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .translationY(0f)
+                .setDuration(130L)
+                .setInterpolator(enterInterpolator)
+                .start()
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val listener = Consumer<Boolean> {
@@ -189,14 +213,25 @@ class SpotlightOverlayWindow(private val serviceContext: Context) {
     }
 
     fun requestAnimatedDismiss() {
-        if (rootView != null) {
-            dismissSignalState.intValue++
-        }
+        val view = rootView ?: return
+        if (isDismissing) return
+        isDismissing = true
+        val density = serviceContext.resources.displayMetrics.density
+        view.animate()
+            .alpha(0f)
+            .scaleX(0.95f)
+            .scaleY(0.92f)
+            .translationY(-8f * density)
+            .setDuration(90L)
+            .setInterpolator(exitInterpolator)
+            .withEndAction { removeImmediately() }
+            .start()
     }
 
     fun removeImmediately() {
         val view = rootView ?: return
         rootView = null
+        isDismissing = false
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             blurListener?.let { runCatching { windowManager.removeCrossWindowBlurEnabledListener(it) } }
@@ -216,11 +251,9 @@ class SpotlightOverlayWindow(private val serviceContext: Context) {
         params: WindowManager.LayoutParams,
         androidBlurPx: Int,
         cornerPx: Float,
-        forceReapply: Boolean = false,
     ) {
-        // Deep frosted glass radius on Samsung One UI (450 = stronger than QS 300)
         val deepSamsungRadius = 450
-        if (SemBlur.available && SemBlur.apply(view, if (forceReapply) deepSamsungRadius + 1 else deepSamsungRadius, cornerPx)) {
+        if (SemBlur.available && SemBlur.apply(view, deepSamsungRadius, cornerPx)) {
             blurTierState.value = BlurTier.Samsung
             return
         }

@@ -5,15 +5,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,7 +51,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,16 +60,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -90,47 +80,20 @@ import com.nessuno6.spotlight.search.SpotlightSearchEngine
 import com.nessuno6.spotlight.search.SystemActionKind
 import com.nessuno6.spotlight.ui.oneui.BlurTier
 import com.nessuno6.spotlight.ui.oneui.OneUi
-import com.nessuno6.spotlight.ui.oneui.OneUiDuration
-import com.nessuno6.spotlight.ui.oneui.OneUiEasing
 import com.nessuno6.spotlight.ui.oneui.OneUiShapes
 import com.nessuno6.spotlight.ui.oneui.RecoilKind
-import com.nessuno6.spotlight.ui.oneui.SampledPathEasing
 import com.nessuno6.spotlight.ui.oneui.recoilClickable
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-
-/** Samsung One UI 9 elastic_30 curve [DECODED] — organic teardrop overshoot (peak 1.068). */
-private const val SAMSUNG_ELASTIC_30_PATH =
-    "M 0, 0 L 0.017, 0.11740989 L 0.035, 0.22548245 L 0.051, 0.335537 L 0.068, 0.43900385 " +
-        "L 0.084, 0.5346939 L 0.101, 0.6169778 L 0.118, 0.69577265 L 0.135, 0.76558733 " +
-        "L 0.151, 0.82322335 L 0.168, 0.8762024 L 0.185, 0.9211359 L 0.201, 0.9585958 " +
-        "L 0.218, 0.98759586 L 0.235, 1.0124018 L 0.251, 1.0316912 L 0.268, 1.0461427 " +
-        "L 0.285, 1.0559131 L 0.302, 1.0628173 L 0.318, 1.0667102 L 0.335, 1.0681036 " +
-        "L 0.352, 1.067634 L 0.369, 1.0655816 L 0.385, 1.0623296 L 0.402, 1.0584719 " +
-        "L 0.419, 1.053798 L 0.436, 1.0487679 L 0.453, 1.0438879 L 0.469, 1.0387027 " +
-        "L 0.486, 1.0336441 L 0.503, 1.0288111 L 0.519, 1.0245341 L 0.536, 1.0203265 " +
-        "L 0.553, 1.0164971 L 0.569, 1.0130615 L 0.586, 1.0101905 L 0.602, 1.0076646 " +
-        "L 0.619, 1.0053447 L 0.636, 1.0033791 L 0.652, 1.0018299 L 0.669, 1.0004764 " +
-        "L 0.686, 0.9993953 L 0.702, 0.9985994 L 0.72, 0.99796075 L 0.737, 0.99750686 " +
-        "L 0.752, 0.99721026 L 0.77, 0.9970518 L 0.787, 0.9969892 L 0.803, 0.9970145 " +
-        "L 0.819, 0.99710166 L 0.836, 0.9972454 L 0.853, 0.9974274 L 0.869, 0.99762243 " +
-        "L 0.886, 0.99784476 L 0.903, 0.99807394 L 0.92, 0.99830294 L 0.936, 0.9985131 " +
-        "L 0.953, 0.9987267 L 0.969, 0.9989271 L 0.987, 0.9991017 L 1, 1"
 
 @Composable
 fun SpotlightCardSurface(
     preferences: SpotlightPreferences,
     searchEngine: SpotlightSearchEngine,
     blurTier: BlurTier,
-    dismissSignal: Int,
-    onDismissFinished: () -> Unit,
+    onRequestDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
     val c = OneUi.colors
     val settings by preferences.settings.collectAsState()
 
@@ -138,52 +101,14 @@ fun SpotlightCardSurface(
     var results by remember { mutableStateOf<List<SpotlightResult>>(emptyList()) }
     var selectedIndex by remember { mutableIntStateOf(0) }
     var refreshTrigger by remember { mutableIntStateOf(0) }
-    var isDismissing by remember { mutableStateOf(false) }
 
     val focusRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
-    val elastic30 = remember { SampledPathEasing(SAMSUNG_ELASTIC_30_PATH) }
 
-    // Snappy One UI teardrop entrance/exit — synced with container View animation
-    val scaleXAnim = remember { Animatable(0.88f) }
-    val scaleYAnim = remember { Animatable(0.92f) }
-    val offsetYAnim = remember { Animatable(-12f) }
-    val alphaAnim = remember { Animatable(0f) }
-
-    fun triggerAnimatedDismiss() {
-        if (isDismissing) return
-        isDismissing = true
-        scope.launch {
-            coroutineScope {
-                launch { scaleXAnim.animateTo(0.90f, tween(150, easing = OneUiEasing.Exit)) }
-                launch { scaleYAnim.animateTo(0.94f, tween(150, easing = OneUiEasing.Exit)) }
-                launch { offsetYAnim.animateTo(-10f, tween(150, easing = OneUiEasing.Exit)) }
-                launch { alphaAnim.animateTo(0f, tween(150, easing = OneUiEasing.Exit)) }
-            }
-            onDismissFinished()
-        }
-    }
-
-    // Crisp 200ms decelerate-dominant bloom (fast & immediate like Apple Spotlight + One UI)
     LaunchedEffect(Unit) {
-        launch { searchEngine.warmUp() }
-        launch { scaleXAnim.animateTo(1f, tween(200, easing = OneUiEasing.Default)) }
-        launch { scaleYAnim.animateTo(1f, tween(200, easing = OneUiEasing.Default)) }
-        launch { offsetYAnim.animateTo(0f, tween(200, easing = OneUiEasing.Default)) }
-        launch { alphaAnim.animateTo(1f, tween(150, easing = OneUiEasing.Default)) }
-        delay(40)
         runCatching { focusRequester.requestFocus() }
     }
 
-    // External dismiss signal (from Cmd+O toggle or outside tap)
-    LaunchedEffect(dismissSignal) {
-        if (dismissSignal > 0) {
-            triggerAnimatedDismiss()
-        }
-    }
-
-    // Apple Spotlight behavior: stay as a sleek compact pill while query is empty;
-    // morph smoothly into the results panel as soon as the user types!
     val hasQuery = query.isNotBlank()
 
     LaunchedEffect(query, settings, refreshTrigger) {
@@ -199,7 +124,7 @@ fun SpotlightCardSurface(
 
     LaunchedEffect(selectedIndex) {
         if (results.isNotEmpty() && selectedIndex in results.indices) {
-            listState.animateScrollToItem(selectedIndex)
+            listState.scrollToItem(selectedIndex)
         }
     }
 
@@ -213,27 +138,27 @@ fun SpotlightCardSurface(
         when (item) {
             is SpotlightResult.Calculator -> {
                 copyToClipboard(item.copyValue)
-                triggerAnimatedDismiss()
+                onRequestDismiss()
             }
             is SpotlightResult.SystemControl -> {
                 val shouldDismiss = searchEngine.systemProvider.execute(item)
-                if (shouldDismiss) triggerAnimatedDismiss() else refreshTrigger++
+                if (shouldDismiss) onRequestDismiss() else refreshTrigger++
             }
             is SpotlightResult.App -> {
                 searchEngine.appProvider.launch(item)
-                triggerAnimatedDismiss()
+                onRequestDismiss()
             }
             is SpotlightResult.Contact -> {
                 searchEngine.contactProvider.dial(item)
-                triggerAnimatedDismiss()
+                onRequestDismiss()
             }
             is SpotlightResult.FileItem -> {
                 searchEngine.fileProvider.openFile(item)
-                triggerAnimatedDismiss()
+                onRequestDismiss()
             }
             is SpotlightResult.WebSearch -> {
                 searchEngine.openWebSearch(item.query)
-                triggerAnimatedDismiss()
+                onRequestDismiss()
             }
         }
     }
@@ -257,10 +182,10 @@ fun SpotlightCardSurface(
         }
     }
 
-    // Deep translucent glass veil so the live backdrop blur shines through strongly
+    // Translucent frosted glass veil so live SemBlurInfo shines through deeply
     val cardBackground = when (blurTier) {
-        BlurTier.Samsung -> if (c.isDark) c.surface.copy(alpha = 0.22f) else c.surface.copy(alpha = 0.34f)
-        BlurTier.Android -> if (c.isDark) c.glass.copy(alpha = 0.45f) else c.glass.copy(alpha = 0.55f)
+        BlurTier.Samsung -> if (c.isDark) c.surface.copy(alpha = 0.20f) else c.surface.copy(alpha = 0.30f)
+        BlurTier.Android -> if (c.isDark) c.glass.copy(alpha = 0.42f) else c.glass.copy(alpha = 0.52f)
         BlurTier.Solid -> c.surface.copy(alpha = 0.92f)
     }
     val rimModifier = if (blurTier == BlurTier.Samsung) {
@@ -280,24 +205,14 @@ fun SpotlightCardSurface(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                transformOrigin = TransformOrigin(0.5f, 0f)
-                scaleX = scaleXAnim.value
-                scaleY = scaleYAnim.value
-                translationY = with(density) { offsetYAnim.value.dp.toPx() }
-                alpha = alphaAnim.value
-            }
             .clip(OneUiShapes.Panel)
             .background(cardBackground)
             .then(rimModifier)
-            .animateContentSize(
-                animationSpec = tween(200, easing = OneUiEasing.Default),
-            )
             .onPreviewKeyEvent { keyEvent ->
                 if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (keyEvent.key) {
                     Key.Escape -> {
-                        triggerAnimatedDismiss()
+                        onRequestDismiss()
                         true
                     }
                     Key.DirectionDown, Key.Tab -> {
@@ -322,7 +237,7 @@ fun SpotlightCardSurface(
                 }
             },
     ) {
-        // Compact Apple-style Floating Search Capsule
+        // Compact Apple Spotlight-style Search Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -388,13 +303,11 @@ fun SpotlightCardSurface(
                     )
                 }
             } else {
-                // Quick-action capsule triggers (Apple Spotlight Actions style, adapted to One UI)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     QuickActionPillButton(
-                        contentDescription = "Brightness",
                         onClick = { query = "brightness" },
                     ) {
                         Icon(
@@ -405,7 +318,6 @@ fun SpotlightCardSurface(
                         )
                     }
                     QuickActionPillButton(
-                        contentDescription = "Volume",
                         onClick = { query = "volume" },
                     ) {
                         Icon(
@@ -416,7 +328,6 @@ fun SpotlightCardSurface(
                         )
                     }
                     QuickActionPillButton(
-                        contentDescription = "Flashlight",
                         onClick = {
                             searchEngine.systemProvider.toggleFlashlight()
                             query = "flashlight"
@@ -433,19 +344,11 @@ fun SpotlightCardSurface(
             }
         }
 
-        // Morphing Results Drawer (only expands when typing or tapping a quick action)
+        // Instant single-relayout results list with clean fade (no choppy multi-frame WindowManager resize)
         AnimatedVisibility(
             visible = hasQuery,
-            enter = fadeIn(tween(150)) +
-                expandVertically(
-                    animationSpec = tween(200, easing = OneUiEasing.Default),
-                    expandFrom = Alignment.Top,
-                ),
-            exit = fadeOut(tween(100)) +
-                shrinkVertically(
-                    animationSpec = tween(150, easing = OneUiEasing.Exit),
-                    shrinkTowards = Alignment.Top,
-                ),
+            enter = fadeIn(tween(100)),
+            exit = fadeOut(tween(100)),
         ) {
             Column(Modifier.fillMaxWidth()) {
                 HorizontalDivider(thickness = 0.5.dp, color = c.divider)
@@ -454,7 +357,7 @@ fun SpotlightCardSurface(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 22.dp, horizontal = 20.dp),
+                            .padding(vertical = 20.dp, horizontal = 20.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -510,7 +413,6 @@ fun SpotlightCardSurface(
 
 @Composable
 private fun QuickActionPillButton(
-    contentDescription: String,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
