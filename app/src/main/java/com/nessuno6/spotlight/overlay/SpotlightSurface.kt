@@ -30,14 +30,24 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NoteAdd
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Screenshot
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -75,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.nessuno6.spotlight.R
 import com.nessuno6.spotlight.data.SpotlightPreferences
+import com.nessuno6.spotlight.search.QuickActionType
 import com.nessuno6.spotlight.search.SpotlightResult
 import com.nessuno6.spotlight.search.SpotlightSearchEngine
 import com.nessuno6.spotlight.search.SystemActionKind
@@ -138,6 +149,10 @@ fun SpotlightCardSurface(
         when (item) {
             is SpotlightResult.Calculator -> {
                 copyToClipboard(item.copyValue)
+                onRequestDismiss()
+            }
+            is SpotlightResult.QuickAction -> {
+                searchEngine.actionProvider.execute(item)
                 onRequestDismiss()
             }
             is SpotlightResult.SystemControl -> {
@@ -391,6 +406,14 @@ fun SpotlightCardSurface(
                                     selectedIndex = index
                                     executeResult(item)
                                 },
+                                onContactSms = { contact ->
+                                    searchEngine.contactProvider.sendSms(contact.phoneNumber)
+                                    onRequestDismiss()
+                                },
+                                onContactWhatsApp = { contact ->
+                                    searchEngine.contactProvider.openWhatsApp(contact.phoneNumber)
+                                    onRequestDismiss()
+                                },
                                 onSliderChange = { newFraction ->
                                     if (item is SpotlightResult.SystemControl) {
                                         when (item.kind) {
@@ -433,6 +456,8 @@ private fun SpotlightResultRow(
     item: SpotlightResult,
     isSelected: Boolean,
     onClick: () -> Unit,
+    onContactSms: (SpotlightResult.Contact) -> Unit,
+    onContactWhatsApp: (SpotlightResult.Contact) -> Unit,
     onSliderChange: (Float) -> Unit,
 ) {
     val c = OneUi.colors
@@ -477,7 +502,26 @@ private fun SpotlightResultRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (item is SpotlightResult.SystemControl && item.isToggleOn != null) {
+            if (item is SpotlightResult.Contact && item.phoneNumber.isNotBlank()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    QuickActionPillButton(onClick = { onContactSms(item) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Sms, // ONEUI-FALLBACK: sms
+                            contentDescription = "SMS",
+                            tint = c.onSurface,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    QuickActionPillButton(onClick = { onContactWhatsApp(item) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Chat, // ONEUI-FALLBACK: chat
+                            contentDescription = "WhatsApp",
+                            tint = Color(0xFF25B871),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            } else if (item is SpotlightResult.SystemControl && item.isToggleOn != null) {
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
@@ -558,6 +602,46 @@ private fun ResultLeadingIcon(item: SpotlightResult) {
         is SpotlightResult.Calculator -> {
             IconBadge(color = Color(0xFFF59E1B)) {
                 Icon(Icons.Rounded.Calculate, null, tint = Color(0xFFFCFCFF), modifier = Modifier.size(18.dp)) // ONEUI-FALLBACK: calculate
+            }
+        }
+        is SpotlightResult.QuickAction -> {
+            when (item.type) {
+                QuickActionType.CALL -> IconBadge(color = Color(0xFF25B871)) {
+                    Icon(painterResource(R.drawable.oui_ic_stat_sys_phone_call), null, tint = Color(0xFFFCFCFF), modifier = Modifier.size(18.dp))
+                }
+                QuickActionType.SMS -> IconBadge(color = Color(0xFF387AFF)) {
+                    Icon(Icons.Rounded.Sms, null, tint = Color(0xFFFCFCFF), modifier = Modifier.size(18.dp)) // ONEUI-FALLBACK: sms
+                }
+                QuickActionType.WHATSAPP -> IconBadge(color = Color(0xFF25B871)) {
+                    Icon(Icons.Rounded.Chat, null, tint = Color(0xFFFCFCFF), modifier = Modifier.size(18.dp)) // ONEUI-FALLBACK: chat
+                }
+                QuickActionType.EMAIL -> IconBadge(color = Color(0xFF387AFF)) {
+                    Icon(Icons.Rounded.Email, null, tint = Color(0xFFFCFCFF), modifier = Modifier.size(18.dp)) // ONEUI-FALLBACK: email
+                }
+                QuickActionType.TIMER -> IconBadge(color = Color(0xFFF59E1B)) {
+                    Icon(Icons.Rounded.Timer, null, tint = Color(0xFFFCFCFF), modifier = Modifier.size(18.dp)) // ONEUI-FALLBACK: timer
+                }
+                QuickActionType.ALARM -> IconBadge(color = Color(0xFFE8453C)) {
+                    Icon(Icons.Rounded.Alarm, null, tint = Color(0xFFFCFCFF), modifier = Modifier.size(18.dp)) // ONEUI-FALLBACK: alarm
+                }
+                QuickActionType.MAPS -> IconBadge(color = Color(0xFF25B871)) {
+                    Icon(Icons.Rounded.Map, null, tint = Color(0xFFFCFCFF), modifier = Modifier.size(18.dp)) // ONEUI-FALLBACK: map
+                }
+                QuickActionType.YOUTUBE -> IconBadge(color = Color(0xFFE8453C)) {
+                    Icon(Icons.Rounded.PlayArrow, null, tint = Color(0xFFFCFCFF), modifier = Modifier.size(18.dp)) // ONEUI-FALLBACK: play
+                }
+                QuickActionType.PLAY_MUSIC -> IconBadge(color = Color(0xFF197E70)) {
+                    Icon(Icons.Rounded.MusicNote, null, tint = Color(0xFFFCFCFF), modifier = Modifier.size(18.dp)) // ONEUI-FALLBACK: music
+                }
+                QuickActionType.TRANSLATE -> IconBadge(color = Color(0xFF387AFF)) {
+                    Icon(Icons.Rounded.Translate, null, tint = Color(0xFFFCFCFF), modifier = Modifier.size(18.dp)) // ONEUI-FALLBACK: translate
+                }
+                QuickActionType.NOTE -> IconBadge(color = Color(0xFFF59E1B)) {
+                    Icon(Icons.Rounded.NoteAdd, null, tint = Color(0xFFFCFCFF), modifier = Modifier.size(18.dp)) // ONEUI-FALLBACK: note
+                }
+                QuickActionType.OPEN_URL -> IconBadge(color = Color(0xFF387AFF)) {
+                    Icon(Icons.Rounded.Language, null, tint = Color(0xFFFCFCFF), modifier = Modifier.size(18.dp)) // ONEUI-FALLBACK: language
+                }
             }
         }
         is SpotlightResult.Contact -> {

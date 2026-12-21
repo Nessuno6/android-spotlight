@@ -5,11 +5,27 @@ import android.net.Uri
 
 enum class ResultCategory(val title: String, val order: Int) {
     CALCULATOR("Calculator", 0),
-    SYSTEM("System Controls", 1),
-    APPS("Apps", 2),
-    CONTACTS("Contacts", 3),
-    FILES("Files", 4),
-    WEB("Web", 5),
+    ACTIONS("Quick Actions", 1),
+    SYSTEM("System Controls", 2),
+    APPS("Apps", 3),
+    CONTACTS("Contacts", 4),
+    FILES("Files", 5),
+    WEB("Web", 6),
+}
+
+enum class QuickActionType {
+    CALL,
+    SMS,
+    WHATSAPP,
+    EMAIL,
+    TIMER,
+    ALARM,
+    MAPS,
+    YOUTUBE,
+    PLAY_MUSIC,
+    TRANSLATE,
+    NOTE,
+    OPEN_URL,
 }
 
 enum class SystemActionKind {
@@ -48,13 +64,27 @@ sealed class SpotlightResult {
         override val category: ResultCategory = ResultCategory.CALCULATOR
     }
 
+    data class QuickAction(
+        override val id: String,
+        override val title: String,
+        override val subtitle: String,
+        val type: QuickActionType,
+        val primaryArg: String,
+        val secondaryArg: String = "",
+        val intArg1: Int = 0,
+        val intArg2: Int = 0,
+        override val score: Int = 960,
+    ) : SpotlightResult() {
+        override val category: ResultCategory = ResultCategory.ACTIONS
+    }
+
     data class SystemControl(
         override val id: String,
         override val title: String,
         override val subtitle: String,
         val kind: SystemActionKind,
-        val sliderValue: Float? = null, // 0f..1f for brightness/volume sliders
-        val targetPercent: Int? = null, // direct value for "brightness 40"
+        val sliderValue: Float? = null,
+        val targetPercent: Int? = null,
         val isToggleOn: Boolean? = null,
         val needsWriteSettings: Boolean = false,
         override val score: Int = 900,
@@ -79,6 +109,7 @@ sealed class SpotlightResult {
         override val title: String,
         override val subtitle: String,
         val phoneNumber: String,
+        val email: String = "",
         val lookupUri: Uri,
         override val score: Int,
     ) : SpotlightResult() {

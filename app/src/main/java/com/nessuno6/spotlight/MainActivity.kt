@@ -645,12 +645,12 @@ private fun LazyListScope.providersTabContent(
     }
     item(key = "commands-card") {
         OneUiCardGroup {
-            OneUiListRow(title = "brightness 50", summary = "Set screen brightness to 50% (or type 'brightness' for slider)")
-            OneUiListRow(title = "volume 30  /  mute", summary = "Adjust media volume directly or open slider")
-            OneUiListRow(title = "flashlight", summary = "Toggle device camera torch on or off")
-            OneUiListRow(title = "(245 * 18) / 3", summary = "Live math evaluation — press Enter to copy result")
-            OneUiListRow(title = "72 f to c  /  10 km to mi", summary = "Instant temperature, length, weight, and data conversions")
-            OneUiListRow(title = "lock  /  screenshot", summary = "Lock screen or capture screenshot via Accessibility", showDivider = false)
+            OneUiListRow(title = "call mom  /  text mom on my way", summary = "Call, SMS, WhatsApp, or email any contact")
+            OneUiListRow(title = "timer 5m  /  alarm 7:30", summary = "Start countdown timers or set alarms in Clock")
+            OneUiListRow(title = "maps Rome  /  yt lofi  /  play jazz", summary = "Navigate, search YouTube, play music, or open URLs")
+            OneUiListRow(title = "brightness 50  /  volume 30", summary = "Adjust screen brightness or media volume directly")
+            OneUiListRow(title = "flashlight  /  lock  /  screenshot", summary = "Toggle torch, lock device, or capture screen")
+            OneUiListRow(title = "(245 * 18) / 3  /  72 f to c", summary = "Live math & unit conversions — Enter to copy", showDivider = false)
         }
     }
 }

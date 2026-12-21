@@ -15,6 +15,7 @@ class SpotlightSearchEngine(private val context: Context) {
     val contactProvider = ContactSearchProvider(context)
     val fileProvider = FileSearchProvider(context)
     val systemProvider = SystemControlProvider(context)
+    val actionProvider = ActionCommandProvider(context, contactProvider)
 
     suspend fun warmUp() = withContext(Dispatchers.IO) {
         appProvider.refreshCache()
@@ -36,6 +37,11 @@ class SpotlightSearchEngine(private val context: Context) {
                     ),
                 )
             }.orEmpty()
+        }
+
+        val actionsDeferred = async(Dispatchers.IO) {
+            if (trimmed.isEmpty()) emptyList()
+            else actionProvider.search(trimmed)
         }
 
         val systemDeferred = async(Dispatchers.Default) {
@@ -60,6 +66,7 @@ class SpotlightSearchEngine(private val context: Context) {
 
         val merged = buildList {
             addAll(calcDeferred.await())
+            addAll(actionsDeferred.await())
             addAll(systemDeferred.await())
             addAll(appsDeferred.await())
             addAll(contactsDeferred.await())
