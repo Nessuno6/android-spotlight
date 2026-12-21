@@ -144,10 +144,10 @@ fun SpotlightCardSurface(
     val listState = rememberLazyListState()
     val elastic30 = remember { SampledPathEasing(SAMSUNG_ELASTIC_30_PATH) }
 
-    // Teardrop entrance/exit animatables: starts as a droplet above, blooms into pill
-    val scaleXAnim = remember { Animatable(0.24f) }
-    val scaleYAnim = remember { Animatable(0.62f) }
-    val offsetYAnim = remember { Animatable(-34f) }
+    // Snappy One UI teardrop entrance/exit — synced with container View animation
+    val scaleXAnim = remember { Animatable(0.88f) }
+    val scaleYAnim = remember { Animatable(0.92f) }
+    val offsetYAnim = remember { Animatable(-12f) }
     val alphaAnim = remember { Animatable(0f) }
 
     fun triggerAnimatedDismiss() {
@@ -155,23 +155,23 @@ fun SpotlightCardSurface(
         isDismissing = true
         scope.launch {
             coroutineScope {
-                launch { scaleXAnim.animateTo(0.32f, tween(170, easing = OneUiEasing.Exit)) }
-                launch { scaleYAnim.animateTo(0.70f, tween(170, easing = OneUiEasing.Exit)) }
-                launch { offsetYAnim.animateTo(-24f, tween(170, easing = OneUiEasing.Exit)) }
+                launch { scaleXAnim.animateTo(0.90f, tween(150, easing = OneUiEasing.Exit)) }
+                launch { scaleYAnim.animateTo(0.94f, tween(150, easing = OneUiEasing.Exit)) }
+                launch { offsetYAnim.animateTo(-10f, tween(150, easing = OneUiEasing.Exit)) }
                 launch { alphaAnim.animateTo(0f, tween(150, easing = OneUiEasing.Exit)) }
             }
             onDismissFinished()
         }
     }
 
-    // Play teardrop bloom on first composition
+    // Crisp 200ms decelerate-dominant bloom (fast & immediate like Apple Spotlight + One UI)
     LaunchedEffect(Unit) {
         launch { searchEngine.warmUp() }
-        launch { scaleXAnim.animateTo(1f, tween(460, easing = elastic30)) }
-        launch { scaleYAnim.animateTo(1f, tween(420, easing = elastic30)) }
-        launch { offsetYAnim.animateTo(0f, tween(340, easing = OneUiEasing.Default)) }
-        launch { alphaAnim.animateTo(1f, tween(180, easing = OneUiEasing.Default)) }
-        delay(60)
+        launch { scaleXAnim.animateTo(1f, tween(200, easing = OneUiEasing.Default)) }
+        launch { scaleYAnim.animateTo(1f, tween(200, easing = OneUiEasing.Default)) }
+        launch { offsetYAnim.animateTo(0f, tween(200, easing = OneUiEasing.Default)) }
+        launch { alphaAnim.animateTo(1f, tween(150, easing = OneUiEasing.Default)) }
+        delay(40)
         runCatching { focusRequester.requestFocus() }
     }
 
@@ -257,14 +257,11 @@ fun SpotlightCardSurface(
         }
     }
 
-    // One UI 9 3-tier glass surface adaptation (references/05 §C6):
-    // - Samsung tier: translucent QS-style veil over live SemBlurInfo, no harsh border
-    // - Android tier: 80% One UI glass fill + subtle 1dp rim
-    // - Solid tier: 94% frosted fallback fill + rim
+    // Deep translucent glass veil so the live backdrop blur shines through strongly
     val cardBackground = when (blurTier) {
-        BlurTier.Samsung -> if (c.isDark) c.surface.copy(alpha = 0.42f) else c.surface.copy(alpha = 0.56f)
-        BlurTier.Android -> if (c.isDark) c.glass.copy(alpha = 0.72f) else c.glass.copy(alpha = 0.78f)
-        BlurTier.Solid -> c.surface.copy(alpha = 0.94f)
+        BlurTier.Samsung -> if (c.isDark) c.surface.copy(alpha = 0.22f) else c.surface.copy(alpha = 0.34f)
+        BlurTier.Android -> if (c.isDark) c.glass.copy(alpha = 0.45f) else c.glass.copy(alpha = 0.55f)
+        BlurTier.Solid -> c.surface.copy(alpha = 0.92f)
     }
     val rimModifier = if (blurTier == BlurTier.Samsung) {
         Modifier
@@ -294,10 +291,7 @@ fun SpotlightCardSurface(
             .background(cardBackground)
             .then(rimModifier)
             .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = 0.82f,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
+                animationSpec = tween(200, easing = OneUiEasing.Default),
             )
             .onPreviewKeyEvent { keyEvent ->
                 if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -442,14 +436,14 @@ fun SpotlightCardSurface(
         // Morphing Results Drawer (only expands when typing or tapping a quick action)
         AnimatedVisibility(
             visible = hasQuery,
-            enter = fadeIn(tween(OneUiDuration.PopupAlpha)) +
+            enter = fadeIn(tween(150)) +
                 expandVertically(
-                    animationSpec = tween(280, easing = OneUiEasing.Default),
+                    animationSpec = tween(200, easing = OneUiEasing.Default),
                     expandFrom = Alignment.Top,
                 ),
-            exit = fadeOut(tween(120)) +
+            exit = fadeOut(tween(100)) +
                 shrinkVertically(
-                    animationSpec = tween(180, easing = OneUiEasing.Exit),
+                    animationSpec = tween(150, easing = OneUiEasing.Exit),
                     shrinkTowards = Alignment.Top,
                 ),
         ) {
@@ -508,26 +502,6 @@ fun SpotlightCardSurface(
                             )
                         }
                     }
-                }
-
-                HorizontalDivider(thickness = 0.5.dp, color = c.divider)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "↑↓ Navigate  •  ↵ Open  •  ←→ Sliders  •  Esc Close",
-                        style = OneUi.type.caption,
-                        color = c.onSurfaceTertiary,
-                    )
-                    Text(
-                        text = settings.shortcut.label,
-                        style = OneUi.type.caption.copy(fontWeight = FontWeight.Medium),
-                        color = c.onSurfaceTertiary,
-                    )
                 }
             }
         }

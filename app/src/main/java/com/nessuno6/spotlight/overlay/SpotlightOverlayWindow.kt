@@ -98,7 +98,7 @@ class SpotlightOverlayWindow(private val serviceContext: Context) {
         val cardWidthPx = min(screenWidthPx - horizontalMarginPx, maxCardWidthPx).coerceAtLeast((280f * density).roundToInt())
         val topOffsetPx = (screenHeightPx * 0.14f).roundToInt()
         val cornerPx = 28f * density
-        val androidBlurPx = (30f * density).roundToInt()
+        val androidBlurPx = (64f * density).roundToInt()
 
         val owner = OverlayLifecycleOwner()
         owner.onCreate()
@@ -159,6 +159,7 @@ class SpotlightOverlayWindow(private val serviceContext: Context) {
             windowAnimations = 0
         }
 
+        // Apply live blur BEFORE addView and reinforce after attach for Samsung One UI
         applyLiveBlur(container, params, androidBlurPx, cornerPx)
 
         runCatching {
@@ -166,6 +167,10 @@ class SpotlightOverlayWindow(private val serviceContext: Context) {
             rootView = container
             lifecycleOwner = owner
             owner.onResume()
+            // Re-apply Samsung blur once attached to WindowManager so ViewRootImpl picks it up
+            container.post {
+                rootView?.let { v -> applyLiveBlur(v, params, androidBlurPx, cornerPx, forceReapply = true) }
+            }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val listener = Consumer<Boolean> {
@@ -211,10 +216,11 @@ class SpotlightOverlayWindow(private val serviceContext: Context) {
         params: WindowManager.LayoutParams,
         androidBlurPx: Int,
         cornerPx: Float,
+        forceReapply: Boolean = false,
     ) {
-        // For WindowManager overlay views on Samsung One UI, SemBlurInfo clips the live blur
-        // strictly to the floating pill's rounded outline (like Quick Settings glass).
-        if (SemBlur.available && SemBlur.apply(view, SemBlur.RADIUS_PX, cornerPx)) {
+        // Deep frosted glass radius on Samsung One UI (450 = stronger than QS 300)
+        val deepSamsungRadius = 450
+        if (SemBlur.available && SemBlur.apply(view, if (forceReapply) deepSamsungRadius + 1 else deepSamsungRadius, cornerPx)) {
             blurTierState.value = BlurTier.Samsung
             return
         }
