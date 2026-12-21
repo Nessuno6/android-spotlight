@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Spotlight</string>
+    <string name="accessibility_service_label">Spotlight Shortcut (Cmd + O)</string>
+    <string name="accessibility_service_description">Listens for your configured hardware keyboard shortcut (default Cmd + O) to open Spotlight search over any app, and supports optional Lock Screen and Screenshot commands. No screen content is read or transmitted.</string>
+</resources>
