@@ -197,25 +197,22 @@ fun SpotlightCardSurface(
         }
     }
 
-    // Translucent frosted glass veil so live SemBlurInfo shines through deeply
+    // High-contrast frosted glass over live blur: Samsung QS BGCA reads as dark frosted glass,
+    // so we pair it with crisp light text and a subtle dark glass veil + hairline top highlight.
     val cardBackground = when (blurTier) {
-        BlurTier.Samsung -> if (c.isDark) c.surface.copy(alpha = 0.20f) else c.surface.copy(alpha = 0.30f)
-        BlurTier.Android -> if (c.isDark) c.glass.copy(alpha = 0.42f) else c.glass.copy(alpha = 0.52f)
-        BlurTier.Solid -> c.surface.copy(alpha = 0.92f)
+        BlurTier.Samsung -> Color(0x52121216)
+        BlurTier.Android -> if (c.isDark) c.glass.copy(alpha = 0.56f) else c.glass.copy(alpha = 0.72f)
+        BlurTier.Solid -> c.surface.copy(alpha = 0.94f)
     }
-    val rimModifier = if (blurTier == BlurTier.Samsung) {
-        Modifier
-    } else {
-        Modifier.border(
-            width = 1.dp,
-            brush = if (c.isDark) {
-                Brush.verticalGradient(listOf(c.glassRim, Color.Transparent))
-            } else {
-                Brush.linearGradient(listOf(c.glassRim, c.glassRim))
-            },
-            shape = OneUiShapes.Panel,
-        )
-    }
+    val rimModifier = Modifier.border(
+        width = 1.dp,
+        brush = if (c.isDark || blurTier == BlurTier.Samsung) {
+            Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color(0x0DFFFFFF)))
+        } else {
+            Brush.linearGradient(listOf(c.glassRim, c.glassRim))
+        },
+        shape = OneUiShapes.Panel,
+    )
 
     Column(
         modifier = modifier
@@ -271,7 +268,7 @@ fun SpotlightCardSurface(
                     Text(
                         text = "Spotlight Search",
                         style = OneUi.type.toolbarTitle.copy(fontWeight = FontWeight.Normal),
-                        color = c.onSurfaceVariant,
+                        color = if (blurTier == BlurTier.Samsung) Color(0xB3FCFCFF) else c.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -328,7 +325,7 @@ fun SpotlightCardSurface(
                         Icon(
                             imageVector = Icons.Rounded.Brightness6, // ONEUI-FALLBACK: brightness
                             contentDescription = "Brightness",
-                            tint = c.onSurfaceVariant,
+                            tint = if (blurTier == BlurTier.Samsung) Color(0xE6FCFCFF) else c.onSurfaceVariant,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -338,7 +335,7 @@ fun SpotlightCardSurface(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.VolumeUp, // ONEUI-FALLBACK: volume
                             contentDescription = "Volume",
-                            tint = c.onSurfaceVariant,
+                            tint = if (blurTier == BlurTier.Samsung) Color(0xE6FCFCFF) else c.onSurfaceVariant,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -351,7 +348,7 @@ fun SpotlightCardSurface(
                         Icon(
                             imageVector = Icons.Rounded.FlashlightOn, // ONEUI-FALLBACK: flashlight
                             contentDescription = "Flashlight",
-                            tint = c.onSurfaceVariant,
+                            tint = if (blurTier == BlurTier.Samsung) Color(0xE6FCFCFF) else c.onSurfaceVariant,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -439,11 +436,12 @@ private fun QuickActionPillButton(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val c = OneUi.colors
     Box(
         modifier = Modifier
             .size(34.dp)
             .clip(CircleShape)
-            .background(OneUi.colors.surfaceContainer.copy(alpha = 0.55f))
+            .background(if (c.isDark) Color(0x26FFFFFF) else c.surfaceContainer.copy(alpha = 0.65f))
             .recoilClickable(RecoilKind.Button, CircleShape, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

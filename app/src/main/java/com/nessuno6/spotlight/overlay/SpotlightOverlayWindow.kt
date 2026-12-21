@@ -143,11 +143,13 @@ class SpotlightOverlayWindow(private val serviceContext: Context) {
 
         val composeView = ComposeView(serviceContext).apply {
             setContent {
-                OneUiTheme {
+                val tier = blurTierState.value
+                // Samsung SemBlurInfo with QS BGCA always renders as dark frosted glass (references/05 §C6)
+                OneUiTheme(darkTheme = tier == BlurTier.Samsung || androidx.compose.foundation.isSystemInDarkTheme()) {
                     SpotlightCardSurface(
                         preferences = preferences,
                         searchEngine = searchEngine,
-                        blurTier = blurTierState.value,
+                        blurTier = tier,
                         onRequestDismiss = { requestAnimatedDismiss() },
                     )
                 }
