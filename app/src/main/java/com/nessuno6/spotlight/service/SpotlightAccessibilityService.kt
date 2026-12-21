@@ -1,12 +1,14 @@
 package com.nessuno6.spotlight.service
 
 import android.accessibilityservice.AccessibilityService
-import android.content.Intent
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import com.nessuno6.spotlight.data.SpotlightPreferences
-import com.nessuno6.spotlight.overlay.SpotlightOverlayActivity
+import com.nessuno6.spotlight.overlay.SpotlightOverlayWindow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,11 +17,14 @@ import java.lang.ref.WeakReference
 class SpotlightAccessibilityService : AccessibilityService() {
 
     private lateinit var preferences: SpotlightPreferences
+    private lateinit var overlayWindow: SpotlightOverlayWindow
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var lastTriggerMs = 0L
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         preferences = SpotlightPreferences(this)
+        overlayWindow = SpotlightOverlayWindow(this)
         instanceRef = WeakReference(this)
         _isRunning.value = true
     }
@@ -32,6 +37,9 @@ class SpotlightAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (::overlayWindow.isInitialized) {
+            overlayWindow.removeImmediately()
+        }
         if (instanceRef?.get() === this) {
             instanceRef = null
         }
@@ -47,10 +55,10 @@ class SpotlightAccessibilityService : AccessibilityService() {
 
         if (preset.matches(event)) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                val now = System.currentTimeMillis()
-                if (now - lastTriggerMs > 250L) {
+                val now = SystemClock.uptimeMillis()
+                if (now - lastTriggerMs > 450L) {
                     lastTriggerMs = now
-                    toggleSpotlightOverlay()
+                    mainHandler.post { toggleSpotlightOverlay() }
                 }
             }
             return true
@@ -58,19 +66,18 @@ class SpotlightAccessibilityService : AccessibilityService() {
         return super.onKeyEvent(event)
     }
 
-    private fun toggleSpotlightOverlay() {
-        if (SpotlightOverlayActivity.isVisible) {
-            SpotlightOverlayActivity.dismissActive()
-            return
+    fun toggleSpotlightOverlay() {
+        if (::overlayWindow.isInitialized) {
+            overlayWindow.toggle()
         }
-        val intent = Intent(this, SpotlightOverlayActivity::class.java).apply {
-            addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                    Intent.FLAG_ACTIVITY_NO_ANIMATION,
-            )
+    }
+
+    fun showSpotlightOverlay() {
+        if (::overlayWindow.isInitialized) {
+            if (!overlayWindow.isShowing) {
+                overlayWindow.show()
+            }
         }
-        startActivity(intent)
     }
 
     fun lockScreen(): Boolean {
