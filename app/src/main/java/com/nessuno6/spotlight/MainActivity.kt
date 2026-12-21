@@ -68,6 +68,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nessuno6.spotlight.data.ShortcutPreset
 import com.nessuno6.spotlight.data.SpotlightPreferences
 import com.nessuno6.spotlight.overlay.SpotlightOverlayActivity
+import com.nessuno6.spotlight.search.SystemIntelligenceProvider
 import com.nessuno6.spotlight.service.SpotlightAccessibilityService
 import com.nessuno6.spotlight.ui.oneui.OneUi
 import com.nessuno6.spotlight.ui.oneui.OneUiAction
@@ -116,6 +117,8 @@ private data class PermissionSnapshot(
     val contactsGranted: Boolean,
     val filesGranted: Boolean,
     val notificationsGranted: Boolean,
+    val systemIntelligenceInstalled: Boolean,
+    val systemIntelligenceGranted: Boolean,
 )
 
 @Composable
@@ -160,12 +163,15 @@ private fun SpotlightHubApp(initialTab: Int = 0) {
         } else {
             true
         }
+        val siProvider = SystemIntelligenceProvider(context)
         PermissionSnapshot(
             accessibilityEnabled = serviceRunning || isAccessibilityServiceEnabled(context),
             writeSettingsGranted = writeSettings,
             contactsGranted = contacts,
             filesGranted = files,
             notificationsGranted = notifications,
+            systemIntelligenceInstalled = siProvider.isInstalled(),
+            systemIntelligenceGranted = siProvider.hasPermission(),
         )
     }
 
@@ -311,6 +317,9 @@ private fun SpotlightHubApp(initialTab: Int = 0) {
                         permissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
                     }
                 },
+                onRequestSystemIntelligence = {
+                    permissionLauncher.launch(arrayOf(SystemIntelligenceProvider.PERMISSION_ACCESS_INDEXED_FILES))
+                },
                 onInstallUpdate = ::downloadAndInstall,
             )
 
@@ -320,11 +329,13 @@ private fun SpotlightHubApp(initialTab: Int = 0) {
                 searchFiles = settings.searchFiles,
                 searchCalculator = settings.searchCalculator,
                 searchSystemControls = settings.searchSystemControls,
+                searchSystemIntelligence = settings.searchSystemIntelligence,
                 onToggleApps = preferences::setSearchApps,
                 onToggleContacts = preferences::setSearchContacts,
                 onToggleFiles = preferences::setSearchFiles,
                 onToggleCalculator = preferences::setSearchCalculator,
                 onToggleSystem = preferences::setSearchSystemControls,
+                onToggleSystemIntelligence = preferences::setSearchSystemIntelligence,
             )
 
             else -> settingsTabContent(
@@ -444,6 +455,7 @@ private fun LazyListScope.homeTabContent(
     onRequestContacts: () -> Unit,
     onRequestFiles: () -> Unit,
     onRequestNotifications: () -> Unit,
+    onRequestSystemIntelligence: () -> Unit,
     onInstallUpdate: (UpdateInfo) -> Unit,
 ) {
     if (updateInfo != null && updateInfo.isUpdateAvailable) {
@@ -581,8 +593,19 @@ private fun LazyListScope.homeTabContent(
                     value = if (permissions.notificationsGranted) "Granted" else "Tap to allow",
                     leadingIcon = painterResource(R.drawable.oui_ic_info),
                     leadingCircleColor = if (permissions.notificationsGranted) c.positive else c.surfaceContainerHigh,
-                    showDivider = false,
+                    showDivider = permissions.systemIntelligenceInstalled,
                     onClick = onRequestNotifications,
+                )
+            }
+            if (permissions.systemIntelligenceInstalled) {
+                OneUiListRow(
+                    title = "System Intelligence Access",
+                    summary = "Search AI-indexed photos, videos & files from System Intelligence",
+                    value = if (permissions.systemIntelligenceGranted) "Granted" else "Tap to allow",
+                    leadingIcon = painterResource(R.drawable.oui_subscreen_notification_icon_open_app),
+                    leadingCircleColor = if (permissions.systemIntelligenceGranted) c.positive else c.accent,
+                    showDivider = false,
+                    onClick = onRequestSystemIntelligence,
                 )
             }
         }
@@ -595,11 +618,13 @@ private fun LazyListScope.providersTabContent(
     searchFiles: Boolean,
     searchCalculator: Boolean,
     searchSystemControls: Boolean,
+    searchSystemIntelligence: Boolean,
     onToggleApps: (Boolean) -> Unit,
     onToggleContacts: (Boolean) -> Unit,
     onToggleFiles: (Boolean) -> Unit,
     onToggleCalculator: (Boolean) -> Unit,
     onToggleSystem: (Boolean) -> Unit,
+    onToggleSystemIntelligence: (Boolean) -> Unit,
 ) {
     item(key = "providers-label") {
         OneUiSectionLabel("Search Providers")
@@ -634,8 +659,13 @@ private fun LazyListScope.providersTabContent(
             OneUiListRow(
                 title = "System Controls",
                 summary = "Brightness, volume, flashlight, Wi-Fi, Bluetooth, lock screen",
-                showDivider = false,
                 trailing = { Switch(checked = searchSystemControls, onCheckedChange = onToggleSystem, colors = switchColors) },
+            )
+            OneUiListRow(
+                title = "System Intelligence (Photos & Semantic Index)",
+                summary = "Query on-device NPU semantic index for photos, videos & files",
+                showDivider = false,
+                trailing = { Switch(checked = searchSystemIntelligence, onCheckedChange = onToggleSystemIntelligence, colors = switchColors) },
             )
         }
     }

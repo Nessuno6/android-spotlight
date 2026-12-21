@@ -3,6 +3,9 @@ package com.nessuno6.spotlight.overlay
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Bitmap
+import android.os.Build
+import android.util.Size
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -31,6 +34,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Chat
@@ -165,6 +169,10 @@ fun SpotlightCardSurface(
             }
             is SpotlightResult.Contact -> {
                 searchEngine.contactProvider.dial(item)
+                onRequestDismiss()
+            }
+            is SpotlightResult.IntelligenceItem -> {
+                searchEngine.intelligenceProvider.open(item)
                 onRequestDismiss()
             }
             is SpotlightResult.FileItem -> {
@@ -650,6 +658,32 @@ private fun ResultLeadingIcon(item: SpotlightResult) {
                     tint = Color(0xFFFCFCFF),
                     modifier = Modifier.size(18.dp),
                 )
+            }
+        }
+        is SpotlightResult.IntelligenceItem -> {
+            val ctx = LocalContext.current
+            var thumb by remember(item.id) { mutableStateOf<Bitmap?>(null) }
+            LaunchedEffect(item.id) {
+                if (item.isMedia && item.uri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    thumb = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { ctx.contentResolver.loadThumbnail(item.uri, Size(128, 128), null) }.getOrNull()
+                    }
+                }
+            }
+            val bmp = thumb
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = item.title,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(OneUiShapes.Mini),
+                )
+            } else {
+                IconBadge(color = Color(0xFF5B6CE2)) {
+                    Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFFCFCFF), modifier = Modifier.size(18.dp)) // ONEUI-FALLBACK: sparkle
+                }
             }
         }
         is SpotlightResult.FileItem -> {

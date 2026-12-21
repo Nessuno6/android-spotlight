@@ -71,6 +71,7 @@ data class SpotlightSettings(
     val searchFiles: Boolean = true,
     val searchCalculator: Boolean = true,
     val searchSystemControls: Boolean = true,
+    val searchSystemIntelligence: Boolean = true,
     val lastUpdateCheckMs: Long = 0L,
 )
 
@@ -87,6 +88,7 @@ class SpotlightPreferences(context: Context) {
         searchFiles = prefs.getBoolean(KEY_FILES, true),
         searchCalculator = prefs.getBoolean(KEY_CALC, true),
         searchSystemControls = prefs.getBoolean(KEY_SYSTEM, true),
+        searchSystemIntelligence = prefs.getBoolean(KEY_INTELLIGENCE, true),
         lastUpdateCheckMs = prefs.getLong(KEY_LAST_UPDATE_CHECK, 0L),
     )
 
@@ -120,6 +122,11 @@ class SpotlightPreferences(context: Context) {
         _settings.value = _settings.value.copy(searchSystemControls = enabled)
     }
 
+    fun setSearchSystemIntelligence(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_INTELLIGENCE, enabled).apply()
+        _settings.value = _settings.value.copy(searchSystemIntelligence = enabled)
+    }
+
     fun setLastUpdateCheckMs(timestampMs: Long) {
         prefs.edit().putLong(KEY_LAST_UPDATE_CHECK, timestampMs).apply()
         _settings.value = _settings.value.copy(lastUpdateCheckMs = timestampMs)
@@ -133,6 +140,7 @@ class SpotlightPreferences(context: Context) {
         private const val KEY_FILES = "provider_files"
         private const val KEY_CALC = "provider_calc"
         private const val KEY_SYSTEM = "provider_system"
+        private const val KEY_INTELLIGENCE = "provider_intelligence"
         private const val KEY_LAST_UPDATE_CHECK = "last_update_check_ms"
     }
 }

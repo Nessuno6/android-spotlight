@@ -8,9 +8,10 @@ enum class ResultCategory(val title: String, val order: Int) {
     ACTIONS("Quick Actions", 1),
     SYSTEM("System Controls", 2),
     APPS("Apps", 3),
-    CONTACTS("Contacts", 4),
-    FILES("Files", 5),
-    WEB("Web", 6),
+    INTELLIGENCE("Photos & Intelligence", 4),
+    CONTACTS("Contacts", 5),
+    FILES("Files", 6),
+    WEB("Web", 7),
 }
 
 enum class QuickActionType {
@@ -114,6 +115,25 @@ sealed class SpotlightResult {
         override val score: Int,
     ) : SpotlightResult() {
         override val category: ResultCategory = ResultCategory.CONTACTS
+    }
+
+    data class IntelligenceItem(
+        override val id: String,
+        override val title: String,
+        override val subtitle: String,
+        val itemType: String,
+        val uri: Uri?,
+        val mimeType: String,
+        val tags: String,
+        val matchSource: String,
+        override val score: Int,
+    ) : SpotlightResult() {
+        override val category: ResultCategory = ResultCategory.INTELLIGENCE
+        val isMedia: Boolean
+            get() = itemType.equals("PHOTO", true) ||
+                itemType.equals("VIDEO", true) ||
+                mimeType.startsWith("image/", true) ||
+                mimeType.startsWith("video/", true)
     }
 
     data class FileItem(
